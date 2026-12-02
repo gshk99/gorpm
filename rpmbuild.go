@@ -12,7 +12,10 @@ package rpm
 #include <rpm/rpmspec.h>
 */
 import "C"
-import "unsafe"
+import (
+	"errors"
+	"unsafe"
+)
 
 type RpmBuildFlag uint32
 
@@ -61,10 +64,61 @@ func (spec *Spec) SourceHeader() *Header {
 	return &Header{c_header: cHeader}
 }
 
+func (spec *Spec) Sources(fullPath bool) (map[int]string, error) {
+	return spec.sources(fullPath, true)
+}
+
+func (spec *Spec) Patches(fullPath bool) (map[int]string, error) {
+	return spec.sources(fullPath, false)
+}
+
+func (spec *Spec) sources(fullPath bool, isSource bool) (map[int]string, error) {
+	iter := C.rpmSpecSrcIterInit(spec.rpmSpec)
+	if iter == nil {
+		return map[int]string{}, errors.New("source iterator init error")
+	}
+	defer C.rpmSpecSrcIterFree(iter)
+
+	result := make(map[int]string)
+
+	for {
+		src := C.rpmSpecSrcIterNext(iter)
+		if src == nil {
+			break
+		}
+
+		var errIter bool
+		if isSource {
+			errIter = (C.rpmSpecSrcFlags(src) & C.RPMBUILD_ISSOURCE) == 0
+		} else {
+			errIter = (C.rpmSpecSrcFlags(src) & C.RPMBUILD_ISPATCH) == 0
+		}
+
+		if !errIter {
+			num := int(C.rpmSpecSrcNum(src))
+
+			source := C.rpmSpecSrcFilename(src, cBool(fullPath))
+
+			if source != nil {
+				result[num] = C.GoString(source)
+			}
+		}
+	}
+
+	return result, nil
+}
+
 func sanitizeRpmbuilNobuild() RpmBuildFlag {
 	rpmbuildNobuild := C.RPMBUILD_NOBUILD
 	if rpmbuildNobuild < 0 {
 		return RpmBuildFlag(rpmbuildNobuild + (1 << 32))
 	}
 	return RpmBuildFlag(rpmbuildNobuild)
+}
+
+func cBool(expression bool) C.int {
+	if expression {
+		return 1
+	}
+	return 0
 }
