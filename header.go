@@ -84,6 +84,39 @@ func (hdr *Header) GetStringArray(tag RpmTag) ([]string, error) {
 	return result, nil
 }
 
+func (hdr *Header) GetStringMap(keyTag RpmTag, tag RpmTag) (map[string]string, error) {
+	keytd := C.rpmtdNew()
+	defer C.rpmtdFree(keytd)
+
+	td := C.rpmtdNew()
+	defer C.rpmtdFree(td)
+
+	if C.headerGet(hdr.c_header, C.int(keyTag), keytd, C.HEADERGET_MINMEM) == 0 {
+		return map[string]string{}, errors.New("can not get keys by tag")
+	}
+
+	if C.headerGet(hdr.c_header, C.int(tag), td, C.HEADERGET_RAW|C.HEADERGET_MINMEM) == 0 {
+		return map[string]string{}, errors.New("can not get values by tag")
+	}
+
+	result := make(map[string]string)
+
+	keyTotal := int(C.rpmtdCount(keytd))
+	for i := 0; i < keyTotal; i++ {
+		key := C.GoString(C.rpmtdNextString(keytd))
+		idx := C.rpmtdGetIndex(keytd)
+
+		if C.rpmtdSetIndex(td, idx) == idx {
+			value := C.GoString(C.rpmtdGetString(td))
+			result[key] = value
+		}
+	}
+	C.rpmtdFreeData(keytd)
+	C.rpmtdFreeData(td)
+
+	return result, nil
+}
+
 // GetNumber (headerGetNumber in RPM) returns a simple number tag from header.
 func (hdr *Header) GetNumber(tag RpmTag) int64 {
 	return int64(C.headerGetNumber_grapper(hdr.c_header, C.int(tag)))
