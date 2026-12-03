@@ -26,6 +26,7 @@ import "C"
 
 import (
 	"errors"
+	"strings"
 )
 
 type Header struct {
@@ -126,4 +127,71 @@ func (hdr *Header) GetNumber(tag RpmTag) int64 {
 // Returns true on success, false on failure.
 func (hdr *Header) IsEntry(tag RpmTag) bool {
 	return int(C.headerIsEntry_grapper(hdr.c_header, C.int(tag))) == 1
+}
+
+func (hdr *Header) GetDependencies(nameTag, verTag, flagTag RpmTag) ([]struct{ Name, Operator, Version string }, error) {
+	tdNames := C.rpmtdNew()
+	defer C.rpmtdFree(tdNames)
+	tdVers := C.rpmtdNew()
+	defer C.rpmtdFree(tdVers)
+	tdFlags := C.rpmtdNew()
+	defer C.rpmtdFree(tdFlags)
+
+	if C.headerGet(hdr.c_header, C.int(nameTag), tdNames, C.HEADERGET_MINMEM) == 0 {
+		return make([]struct{ Name, Operator, Version string }, 0), nil
+	}
+	defer C.rpmtdFreeData(tdNames)
+
+	C.headerGet(hdr.c_header, C.int(verTag), tdVers, C.HEADERGET_MINMEM)
+	defer C.rpmtdFreeData(tdVers)
+
+	C.headerGet(hdr.c_header, C.int(flagTag), tdFlags, C.HEADERGET_MINMEM)
+	defer C.rpmtdFreeData(tdFlags)
+
+	result := make([]struct{ Name, Operator, Version string }, 0)
+	for {
+		cName := C.rpmtdNextString(tdNames)
+		if cName == nil {
+			break
+		}
+		name := C.GoString(cName)
+		var ver string
+		if cVer := C.rpmtdNextString(tdVers); cVer != nil {
+			ver = C.GoString(cVer)
+		}
+
+		var flags uint32
+		if pFlag := C.rpmtdNextUint32(tdFlags); pFlag != nil {
+			flags = uint32(*pFlag)
+		}
+
+		if (flags & C.RPMSENSE_RPMLIB) != 0 {
+			continue
+		}
+
+		item := struct{ Name, Operator, Version string }{
+			Name:     name,
+			Operator: formatSenseFlags(flags),
+			Version:  ver,
+		}
+
+		result = append(result, item)
+	}
+
+	return result, nil
+
+}
+
+func formatSenseFlags(flags uint32) string {
+	var op strings.Builder
+	if (flags & C.RPMSENSE_LESS) != 0 {
+		op.WriteByte('<')
+	}
+	if (flags & C.RPMSENSE_GREATER) != 0 {
+		op.WriteByte('>')
+	}
+	if (flags & C.RPMSENSE_EQUAL) != 0 {
+		op.WriteByte('=')
+	}
+	return op.String()
 }
