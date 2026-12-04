@@ -172,14 +172,26 @@ const (
 	RPMTAG_LONGSIZE      = RpmTag(C.RPMTAG_LONGSIZE)      // l
 	RPMTAG_FILECAPS      = RpmTag(C.RPMTAG_FILECAPS)      // s[]
 	// i file digest algorithm
-	RPMTAG_FILEDIGESTALGO = RpmTag(C.RPMTAG_FILEDIGESTALGO)
-	RPMTAG_BUGURL         = RpmTag(C.RPMTAG_BUGURL)      // s
-	RPMTAG_EVR            = RpmTag(C.RPMTAG_EVR)         // s extension
-	RPMTAG_NVR            = RpmTag(C.RPMTAG_NVR)         // s extension
-	RPMTAG_NEVR           = RpmTag(C.RPMTAG_NEVR)        // s extension
-	RPMTAG_NEVRA          = RpmTag(C.RPMTAG_NEVRA)       // s extension
-	RPMTAG_VCS            = RpmTag(C.RPMTAG_VCS)         // s extension
-	RPMTAG_HEADERCOLOR    = RpmTag(C.RPMTAG_HEADERCOLOR) // i extension
-	RPMTAG_VERBOSE        = RpmTag(C.RPMTAG_VERBOSE)     // i extension
-	RPMTAG_EPOCHNUM       = RpmTag(C.RPMTAG_EPOCHNUM)    // i extension
+	RPMTAG_FILEDIGESTALGO   = RpmTag(C.RPMTAG_FILEDIGESTALGO)
+	RPMTAG_BUGURL           = RpmTag(C.RPMTAG_BUGURL)           // s
+	RPMTAG_EVR              = RpmTag(C.RPMTAG_EVR)              // s extension
+	RPMTAG_NVR              = RpmTag(C.RPMTAG_NVR)              // s extension
+	RPMTAG_NEVR             = RpmTag(C.RPMTAG_NEVR)             // s extension
+	RPMTAG_NEVRA            = RpmTag(C.RPMTAG_NEVRA)            // s extension
+	RPMTAG_VCS              = RpmTag(C.RPMTAG_VCS)              // s extension
+	RPMTAG_HEADERCOLOR      = RpmTag(C.RPMTAG_HEADERCOLOR)      // i extension
+	RPMTAG_VERBOSE          = RpmTag(C.RPMTAG_VERBOSE)          // i extension
+	RPMTAG_EPOCHNUM         = RpmTag(C.RPMTAG_EPOCHNUM)         // i extension
+	RPMTAG_RECOMMENDNAME    = RpmTag(C.RPMTAG_RECOMMENDNAME)    // s[]
+	RPMTAG_RECOMMENDS       = RpmTag(C.RPMTAG_RECOMMENDS)       // s[]
+	RPMTAG_RECOMMENDVERSION = RpmTag(C.RPMTAG_RECOMMENDVERSION) // s[]
+	RPMTAG_RECOMMENDFLAGS   = RpmTag(C.RPMTAG_RECOMMENDFLAGS)   // i[]
+	RPMTAG_SUGGESTNAME      = RpmTag(C.RPMTAG_SUGGESTNAME)      // s[]
+	RPMTAG_SUGGESTS         = RpmTag(C.RPMTAG_SUGGESTS)         // s[]
+	RPMTAG_SUGGESTVERSION   = RpmTag(C.RPMTAG_SUGGESTVERSION)   // s[]
+	RPMTAG_SUGGESTFLAGS     = RpmTag(C.RPMTAG_SUGGESTFLAGS)     // i[
+	RPMTAG_ENHANCENAME      = RpmTag(C.RPMTAG_ENHANCENAME)      // s[]
+	RPMTAG_ENHANCES         = RpmTag(C.RPMTAG_ENHANCES)         // s[]
+	RPMTAG_ENHANCEVERSION   = RpmTag(C.RPMTAG_ENHANCEVERSION)   // s[]
+	RPMTAG_ENHANCEFLAGS     = RpmTag(C.RPMTAG_ENHANCEFLAGS)     // i[
 )
