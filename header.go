@@ -142,6 +142,17 @@ func (hdr *Header) IsEntry(tag RpmTag) bool {
 	return int(C.headerIsEntry_grapper(hdr.c_header, C.int(tag))) == 1
 }
 
+// GetDependencies (headerGet/rpmtdNextString/rpmtdNextUint32 in RPM)
+// reads three parallel header tags — dependency names (nameTag), versions
+// (verTag) and sense/relation flags (flagTag) — and zips them into a slice of
+// {Name, Operator, Version} entries. Entries carrying the RPMSENSE_RPMLIB
+// flag (internal rpmlib(...) dependencies) are filtered out of the result.
+//
+// Typical tags are RPMTAG_REQUIRENAME/REQUIREVERSION/REQUIREFLAGS for
+// Requires, and the PROVIDES/PROVIDESVERSION/PROVIDESFLAGS equivalents.
+// The parallel tags are expected to have the same length; entries with a
+// missing version or flag are still emitted, with an empty Version or
+// Operator respectively.
 func (hdr *Header) GetDependencies(nameTag, verTag, flagTag RpmTag) ([]struct{ Name, Operator, Version string }, error) {
 	tdNames := C.rpmtdNew()
 	defer C.rpmtdFree(tdNames)
@@ -161,20 +172,31 @@ func (hdr *Header) GetDependencies(nameTag, verTag, flagTag RpmTag) ([]struct{ N
 	C.headerGet(hdr.c_header, C.int(flagTag), tdFlags, C.HEADERGET_MINMEM)
 	defer C.rpmtdFreeData(tdFlags)
 
-	result := make([]struct{ Name, Operator, Version string }, 0)
-	for {
-		cName := C.rpmtdNextString(tdNames)
+	n := C.rpmtdCount(tdNames)
+	if C.rpmtdCount(tdVers) != n || C.rpmtdCount(tdFlags) != n {
+		return nil, errors.New("dependency tag count mismatch")
+	}
+
+	result := make([]struct{ Name, Operator, Version string }, 0, int(n))
+
+	for i := C.int32_t(0); i < C.int32_t(n); i++ {
+		C.rpmtdSetIndex(tdNames, i)
+		C.rpmtdSetIndex(tdVers, i)
+		C.rpmtdSetIndex(tdFlags, i)
+
+		cName := C.rpmtdGetString(tdNames)
 		if cName == nil {
-			break
+			continue
 		}
 		name := C.GoString(cName)
+
 		var ver string
-		if cVer := C.rpmtdNextString(tdVers); cVer != nil {
+		if cVer := C.rpmtdGetString(tdVers); cVer != nil {
 			ver = C.GoString(cVer)
 		}
 
 		var flags uint32
-		if pFlag := C.rpmtdNextUint32(tdFlags); pFlag != nil {
+		if pFlag := C.rpmtdGetUint32(tdFlags); pFlag != nil {
 			flags = uint32(*pFlag)
 		}
 
@@ -182,17 +204,14 @@ func (hdr *Header) GetDependencies(nameTag, verTag, flagTag RpmTag) ([]struct{ N
 			continue
 		}
 
-		item := struct{ Name, Operator, Version string }{
+		result = append(result, struct{ Name, Operator, Version string }{
 			Name:     name,
 			Operator: formatSenseFlags(flags),
 			Version:  ver,
-		}
-
-		result = append(result, item)
+		})
 	}
 
 	return result, nil
-
 }
 
 func formatSenseFlags(flags uint32) string {
