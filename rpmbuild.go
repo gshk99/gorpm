@@ -64,14 +64,60 @@ func (spec *Spec) SourceHeader() *Header {
 	return &Header{c_header: cHeader}
 }
 
+// GetPackagesHeaders (rpmSpecPkgIterInit/rpmSpecPkgIterNext/rpmSpecPkgHeader in RPM)
+// walks the spec file's package list and returns a map from package name to the
+// header of the binary package that would be built. The returned headers are
+// owned by the Spec and must not be freed by the caller.
+func (spec *Spec) GetPackagesHeaders() map[string]*Header {
+	headers := make(map[string]*Header)
+
+	pkgIter := C.rpmSpecPkgIterInit(spec.rpmSpec)
+	if pkgIter == nil {
+		return headers
+	}
+	defer C.rpmSpecPkgIterFree(pkgIter)
+
+	for {
+		pkg := C.rpmSpecPkgIterNext(pkgIter)
+		if pkg == nil {
+			break
+		}
+
+		header := C.rpmSpecPkgHeader(pkg)
+		c_str := C.headerGetString(header, C.RPMTAG_NAME)
+		if c_str == nil {
+			continue
+		}
+
+		headers[C.GoString(c_str)] = &Header{c_header: header}
+
+	}
+
+	return headers
+}
+
+// Sources (rpmSpecSrcIterInit/rpmSpecSrcIterNext/rpmSpecSrcFlags/rpmSpecSrcFilename in RPM)
+// iterates over the sources declared in the spec file and returns a map from
+// source number (as in %{SOURCE<N>}) to its filename. If fullPath is true,
+// the returned filenames include the directory prefix as resolved by RPM
+// (respecting %{_sourcedir} etc.); otherwise only the bare filenames are returned.
 func (spec *Spec) Sources(fullPath bool) (map[int]string, error) {
 	return spec.sources(fullPath, true)
 }
 
+// Patches (rpmSpecSrcIterInit/rpmSpecSrcIterNext/rpmSpecSrcFlags/rpmSpecSrcFilename in RPM)
+// iterates over the patches declared in the spec file and returns a map from
+// patch number (as in %{PATCH<N>}) to its filename. If fullPath is true,
+// the returned filenames include the directory prefix as resolved by RPM
+// (respecting %{_sourcedir} etc.); otherwise only the bare filenames are returned.
 func (spec *Spec) Patches(fullPath bool) (map[int]string, error) {
 	return spec.sources(fullPath, false)
 }
 
+// sources is the common implementation behind Sources and Patches: it walks
+// the spec's source list, keeps only entries whose flags include either
+// RPMBUILD_ISSOURCE (isSource == true) or RPMBUILD_ISPATCH (isSource == false),
+// and collects their numbers and filenames into a map.
 func (spec *Spec) sources(fullPath bool, isSource bool) (map[int]string, error) {
 	iter := C.rpmSpecSrcIterInit(spec.rpmSpec)
 	if iter == nil {
@@ -87,22 +133,24 @@ func (spec *Spec) sources(fullPath bool, isSource bool) (map[int]string, error) 
 			break
 		}
 
-		var errIter bool
+		want := C.rpmSourceFlags(C.RPMBUILD_ISPATCH)
+
 		if isSource {
-			errIter = (C.rpmSpecSrcFlags(src) & C.RPMBUILD_ISSOURCE) == 0
-		} else {
-			errIter = (C.rpmSpecSrcFlags(src) & C.RPMBUILD_ISPATCH) == 0
+			want = C.rpmSourceFlags(C.RPMBUILD_ISSOURCE)
 		}
 
-		if !errIter {
-			num := int(C.rpmSpecSrcNum(src))
-
-			source := C.rpmSpecSrcFilename(src, cBool(fullPath))
-
-			if source != nil {
-				result[num] = C.GoString(source)
-			}
+		if (C.rpmSpecSrcFlags(src) & want) == 0 {
+			continue
 		}
+
+		num := int(C.rpmSpecSrcNum(src))
+
+		source := C.rpmSpecSrcFilename(src, cBool(fullPath))
+
+		if source != nil {
+			result[num] = C.GoString(source)
+		}
+
 	}
 
 	return result, nil

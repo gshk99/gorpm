@@ -59,11 +59,14 @@ func (hdr *Header) GetString(tag RpmTag) (string, error) {
 	return C.GoString(c_str), nil
 }
 
+// GetStringArray (headerGet/rpmtdNew/rpmtdNextString/rpmtdFreeData in RPM)
+// fetches the header tag as an array of strings. It returns an empty slice
+// and an error if the tag is not present in the header. String data is copied
+// into Go-managed memory, so the returned slice is safe to use after the
+// Header is freed.
 func (hdr *Header) GetStringArray(tag RpmTag) ([]string, error) {
 	td := C.rpmtdNew()
-	defer func() {
-		C.rpmtdFree(td)
-	}()
+	defer C.rpmtdFree(td)
 
 	if C.headerGet(hdr.c_header, C.int(tag), td, C.HEADERGET_EXT|C.HEADERGET_MINMEM) == 0 {
 		return []string{}, errors.New("undefined tag value")
@@ -75,7 +78,7 @@ func (hdr *Header) GetStringArray(tag RpmTag) ([]string, error) {
 	for i := 0; i < int(total); i++ {
 		cItem := C.rpmtdNextString(td)
 		if cItem == nil {
-			break
+			return result, errors.New("item is nil")
 		}
 
 		result = append(result, C.GoString(cItem))
@@ -85,6 +88,14 @@ func (hdr *Header) GetStringArray(tag RpmTag) ([]string, error) {
 	return result, nil
 }
 
+// GetStringMap (headerGet/rpmtdSetIndex/rpmtdGetString/rpmtdFreeData in RPM)
+// builds a map by pairing two parallel string tags from the header: keyTag
+// provides the keys, tag provides the values. Values are matched to keys by
+// their position (index) within the tag data. It returns an empty map and an
+// error if either tag is missing or has no usable data.
+//
+// A typical use is pairing RPMTAG_HEADERI18NTABLE (keys) with RPMTAG_SUMMARY or a
+// similar value tag, so that callers get a name -> value lookup in one call.
 func (hdr *Header) GetStringMap(keyTag RpmTag, tag RpmTag) (map[string]string, error) {
 	keytd := C.rpmtdNew()
 	defer C.rpmtdFree(keytd)
@@ -102,16 +113,18 @@ func (hdr *Header) GetStringMap(keyTag RpmTag, tag RpmTag) (map[string]string, e
 
 	result := make(map[string]string)
 
-	keyTotal := int(C.rpmtdCount(keytd))
-	for i := 0; i < keyTotal; i++ {
-		key := C.GoString(C.rpmtdNextString(keytd))
-		idx := C.rpmtdGetIndex(keytd)
+	for i := C.int32_t(0); i < C.int32_t(C.rpmtdCount(keytd)); i++ {
+		C.rpmtdSetIndex(keytd, i)
+		C.rpmtdSetIndex(td, i)
 
-		if C.rpmtdSetIndex(td, idx) == idx {
-			value := C.GoString(C.rpmtdGetString(td))
-			result[key] = value
+		key := C.GoString(C.rpmtdGetString(keytd))
+		if key == "" {
+			continue
 		}
+
+		result[key] = C.GoString(C.rpmtdGetString(td))
 	}
+
 	C.rpmtdFreeData(keytd)
 	C.rpmtdFreeData(td)
 
