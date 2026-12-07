@@ -5,7 +5,6 @@
  *              for specified RPM file.
  */
 
-
 package main
 
 // #cgo LDFLAGS: -lrpm -lrpmio
@@ -13,10 +12,10 @@ package main
 import "C"
 import (
 	"fmt"
-	"github.com/ezamriy/gorpm"
 	"os"
-)
 
+	rpm "github.com/gshk99/gorpm"
+)
 
 func print_info(hdr *rpm.Header) {
 	name, _ := hdr.GetString(rpm.RPMTAG_NAME)
@@ -38,20 +37,18 @@ func print_info(hdr *rpm.Header) {
 	fmt.Printf("Description: %s\n\n", description)
 }
 
-
 func format_flags(flags rpm.RpmFlag) string {
 	s := ""
-	if flags & rpm.RPMSENSE_LESS > 0 {
+	if flags&rpm.RPMSENSE_LESS > 0 {
 		s = s + "<"
-	} else if flags & rpm.RPMSENSE_GREATER > 0 {
+	} else if flags&rpm.RPMSENSE_GREATER > 0 {
 		s = s + ">"
 	}
-	if flags & rpm.RPMSENSE_EQUAL > 0 {
+	if flags&rpm.RPMSENSE_EQUAL > 0 {
 		s = s + "="
 	}
 	return s
 }
-
 
 func print_ds(hdr *rpm.Header, tag rpm.RpmTag) {
 	ds := rpm.NewDependencySet(hdr, tag)
@@ -61,11 +58,16 @@ func print_ds(hdr *rpm.Header, tag rpm.RpmTag) {
 		return
 	}
 	switch tag {
-	case rpm.RPMTAG_PROVIDENAME: fmt.Println("Provides:")
-	case rpm.RPMTAG_REQUIRENAME: fmt.Println("Requires:")
-	case rpm.RPMTAG_CONFLICTNAME: fmt.Println("Conflicts:")
-	case rpm.RPMTAG_OBSOLETENAME: fmt.Println("Obsoletes:")
-	default: fmt.Println("Unknown DS:")
+	case rpm.RPMTAG_PROVIDENAME:
+		fmt.Println("Provides:")
+	case rpm.RPMTAG_REQUIRENAME:
+		fmt.Println("Requires:")
+	case rpm.RPMTAG_CONFLICTNAME:
+		fmt.Println("Conflicts:")
+	case rpm.RPMTAG_OBSOLETENAME:
+		fmt.Println("Obsoletes:")
+	default:
+		fmt.Println("Unknown DS:")
 	}
 	for ds.Next() >= 0 {
 		name, _ := ds.Name()
@@ -74,7 +76,6 @@ func print_ds(hdr *rpm.Header, tag rpm.RpmTag) {
 		fmt.Printf("\t%+v\t%+v\t%+v\n", name, format_flags(flags), evr)
 	}
 }
-
 
 func main() {
 	file := os.Args[1]
@@ -104,7 +105,7 @@ func main() {
 	} else if rc == rpm.RPMRC_NOKEY {
 		fmt.Println("public key is not available")
 	}
-	
+
 	print_info(header)
 	print_ds(header, rpm.RPMTAG_PROVIDENAME)
 	print_ds(header, rpm.RPMTAG_REQUIRENAME)

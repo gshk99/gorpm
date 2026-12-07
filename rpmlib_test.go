@@ -9,9 +9,8 @@ package rpm_test
 import (
 	"testing"
 
-	"github.com/ezamriy/gorpm"
+	rpm "github.com/gshk99/gorpm"
 )
-
 
 func TestLabelCompare(t *testing.T) {
 	cases := []struct {
